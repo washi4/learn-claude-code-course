@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How AI Agents Actually Work — Inside Claude Code</title>
+
+  <!-- Google Fonts: Bricolage Grotesque · DM Sans · JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400;1,9..40,500&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css">
+
+  <style>
+    :root {
+      --color-accent:       #2A7B9B;
+      --color-accent-hover: #1F6280;
+      --color-accent-light: #E4F2F7;
+      --color-accent-muted: #5A9DB8;
+    }
+  </style>
+
+  <script src="main.js" defer></script>
+</head>
+<body>
+
+  <nav class="nav" id="nav">
+    <div class="progress-bar" id="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+    <div class="nav-inner">
+      <span class="nav-title">How AI Agents Actually Work</span>
+      <div class="nav-dots" id="nav-dots" role="tablist">
+        <button class="nav-dot" data-target="module-1" data-tooltip="The Big Idea" role="tab" aria-label="Module 1: The Big Idea"></button>
+        <button class="nav-dot" data-target="module-2" data-tooltip="The Engine" role="tab" aria-label="Module 2: The Engine"></button>
+        <button class="nav-dot" data-target="module-3" data-tooltip="Staying on Track" role="tab" aria-label="Module 3: Staying on Track"></button>
+        <button class="nav-dot" data-target="module-4" data-tooltip="Knowledge & Memory" role="tab" aria-label="Module 4: Knowledge & Memory"></button>
+        <button class="nav-dot" data-target="module-5" data-tooltip="Persistence" role="tab" aria-label="Module 5: Persistence"></button>
+        <button class="nav-dot" data-target="module-6" data-tooltip="The Team" role="tab" aria-label="Module 6: The Team"></button>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main">
+    <!-- modules/*.html content is assembled here by build.sh -->
+<!-- Module 1: The Big Idea -->
+<section class="module" id="module-1" style="background: var(--color-bg)">
+  <div class="module-content">
+
+    <!-- Module header -->
+    <div class="module-header animate-in">
+      <span class="module-number">01</span>
+      <h2 class="module-title">The Big Idea</h2>
+      <p class="module-subtitle">What this project is, what an AI agent really is, and why most people get it wrong</p>
+    </div>
+
+    <!-- Screen 1: What is this? -->
+    <div class="screen animate-in" style="margin-top: var(--space-12)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">You've used AI coding tools. But do you know how they work?</h3>
+      <p style="font-size: var(--text-lg); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Tools like <span class="term" data-definition="Claude Code is Anthropic's AI coding agent — a command-line tool that can read your codebase, write code, run commands, and solve programming tasks autonomously.">Claude Code</span>,
+        <span class="term" data-definition="Cursor is an AI-powered code editor built on VS Code. It can write, edit, and explain code using a built-in AI assistant.">Cursor</span>, and
+        <span class="term" data-definition="GitHub Copilot is an AI coding assistant by GitHub and OpenAI that autocompletes code, answers questions, and helps write programs.">Copilot</span>
+        feel like magic. You type a request, and code appears. But under the hood, there's a surprisingly simple pattern making it all work.
+      </p>
+      <p style="font-size: var(--text-lg); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        This project — <strong>Learn Claude Code</strong> — reverse-engineers exactly how Claude Code operates, broken into 12 progressive sessions. By the end of this course, you'll understand every mechanism that makes an AI coding agent tick.
+      </p>
+    </div>
+
+    <!-- Screen 2: The heretical claim -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">The claim that changes everything</h3>
+
+      <div class="callout callout-accent" style="margin-top: var(--space-6)">
+        <div class="callout-icon">💡</div>
+        <div class="callout-content">
+          <strong class="callout-title">The Model IS the Agent</strong>
+          <p>An AI agent isn't a framework, a drag-and-drop workflow, or a prompt chain. The agent is the <span class="term" data-definition="A neural network is a computer system inspired by the human brain. It learns patterns from massive amounts of data, adjusting millions of internal settings (called 'weights') until it can make predictions, write text, or solve problems.">neural network</span> — the trained model itself. Everything else is just the vehicle it drives.</p>
+        </div>
+      </div>
+
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-6);">
+        This distinction matters because it tells you where to focus your energy. You don't build intelligence — Anthropic, OpenAI, and Google already did that. You build the <strong>harness</strong> — the world the intelligence operates in.
+      </p>
+    </div>
+
+    <!-- Screen 3: Driver vs Vehicle metaphor -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">The driver and the vehicle</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Think of a Formula 1 team. The <strong>driver</strong> (Lewis Hamilton, Max Verstappen) is the talent — years of training, instinct, split-second decisions. The <strong>car</strong> is everything the driver needs to express that talent: engine, tires, steering, telemetry, pit radio.
+      </p>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        The driver doesn't design the car. The car designers don't race. But without a great car, even the best driver can't win.
+      </p>
+
+      <div class="pattern-cards" style="margin-top: var(--space-8)">
+        <div class="pattern-card" style="border-top: 3px solid var(--color-actor-1)">
+          <div class="pattern-icon" style="background: var(--color-actor-1)">🧠</div>
+          <h4 class="pattern-title">The Agent (Driver)</h4>
+          <p class="pattern-desc">Claude, GPT, Gemini — the trained <span class="term" data-definition="A large language model (LLM) is an AI trained on billions of text examples. It learns to understand and generate language, code, and reasoning. Think of it as a brain that's read most of the internet.">LLM</span>. It decides, reasons, and chooses actions. You don't build this.</p>
+        </div>
+        <div class="pattern-card" style="border-top: 3px solid var(--color-actor-2)">
+          <div class="pattern-icon" style="background: var(--color-actor-2)">🔧</div>
+          <h4 class="pattern-title">The Harness (Vehicle)</h4>
+          <p class="pattern-desc">Tools, knowledge, context management, permissions. Everything the model needs to act in a specific domain. <strong>This is what you build.</strong></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 4: What the harness contains -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">What's inside a harness?</h3>
+
+      <div class="translation-block animate-in" style="margin-top: var(--space-6)">
+        <div class="translation-code">
+          <span class="translation-label">FORMULA</span>
+          <pre><code>
+<span class="code-line"><span class="code-keyword">Harness</span> = Tools + Knowledge + Observation</span>
+<span class="code-line">        + Action Interfaces + Permissions</span>
+<span class="code-line"></span>
+<span class="code-line"><span class="code-comment">  Tools:       </span> file read/write, shell, browser</span>
+<span class="code-line"><span class="code-comment">  Knowledge:   </span> docs, API specs, style guides</span>
+<span class="code-line"><span class="code-comment">  Observation:  </span> git diff, error logs, state</span>
+<span class="code-line"><span class="code-comment">  Action:       </span> CLI commands, API calls</span>
+<span class="code-line"><span class="code-comment">  Permissions:  </span> sandboxing, approval flows</span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">PLAIN ENGLISH</span>
+          <div class="translation-lines">
+            <p class="tl">A harness is everything the AI needs to work...</p>
+            <p class="tl">...split into five categories.</p>
+            <p class="tl"></p>
+            <p class="tl"><strong>Tools</strong> = the hands. What can it physically do?</p>
+            <p class="tl"><strong>Knowledge</strong> = the expertise. What does it know?</p>
+            <p class="tl"><strong>Observation</strong> = the eyes. What can it see?</p>
+            <p class="tl"><strong>Action</strong> = the output. How does it affect the world?</p>
+            <p class="tl"><strong>Permissions</strong> = the guardrails. What's it NOT allowed to do?</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 5: Claude Code stripped bare -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Claude Code, stripped to its essence</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Here's the entire architecture of Claude Code — the AI coding tool used by thousands of engineers. It fits in 7 lines:
+      </p>
+
+      <div class="translation-block animate-in" style="margin-top: var(--space-6)">
+        <div class="translation-code">
+          <span class="translation-label">ARCHITECTURE</span>
+          <pre><code>
+<span class="code-line"><span class="code-keyword">Claude Code</span> = one agent loop</span>
+<span class="code-line">  + <span class="code-function">tools</span> (bash, read, write, edit...)</span>
+<span class="code-line">  + <span class="code-function">on-demand skill loading</span></span>
+<span class="code-line">  + <span class="code-function">context compression</span></span>
+<span class="code-line">  + <span class="code-function">subagent spawning</span></span>
+<span class="code-line">  + <span class="code-function">task system</span> with dependency graph</span>
+<span class="code-line">  + <span class="code-function">team coordination</span></span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">WHAT EACH PIECE DOES</span>
+          <div class="translation-lines">
+            <p class="tl">One simple loop keeps the agent running...</p>
+            <p class="tl">Tools let the agent read/write files, run commands...</p>
+            <p class="tl">Skills load specialized knowledge only when needed...</p>
+            <p class="tl">Compression lets the agent forget strategically...</p>
+            <p class="tl">Subagents handle subtasks in isolated contexts...</p>
+            <p class="tl">Tasks persist goals to disk so they survive restarts...</p>
+            <p class="tl">Teams let multiple agents work on the same project.</p>
+          </div>
+        </div>
+      </div>
+
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-6);">
+        That's it. Every component is a <strong>harness mechanism</strong> — part of the vehicle. The agent? It's Claude. A model trained by Anthropic. The harness gives Claude hands, eyes, and a workspace.
+      </p>
+    </div>
+
+    <!-- Screen 6: The 12 sessions overview -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">12 sessions, one mechanism at a time</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        This project teaches harness engineering through 12 progressive sessions. Each one adds exactly one mechanism to the codebase, building on the last:
+      </p>
+
+      <div class="flow-animation" data-steps='[
+        {"highlight":"flow-actor-1","label":"Sessions 1-2: The Loop — one while loop + tools = a working agent"},
+        {"highlight":"flow-actor-2","label":"Sessions 3-4: Planning — todo tracking + subagent delegation"},
+        {"highlight":"flow-actor-3","label":"Sessions 5-6: Knowledge — skill loading + context compression"},
+        {"highlight":"flow-actor-4","label":"Sessions 7-8: Persistence — task files + background threads"},
+        {"highlight":"flow-actor-5","label":"Sessions 9-12: Teams — multiple agents working together"}
+      ]' style="margin-top: var(--space-8)">
+        <div class="flow-actors">
+          <div class="flow-actor" id="flow-actor-1">
+            <div class="flow-actor-icon">🔄</div>
+            <span>Loop</span>
+          </div>
+          <div class="flow-actor" id="flow-actor-2">
+            <div class="flow-actor-icon">📋</div>
+            <span>Plan</span>
+          </div>
+          <div class="flow-actor" id="flow-actor-3">
+            <div class="flow-actor-icon">📚</div>
+            <span>Know</span>
+          </div>
+          <div class="flow-actor" id="flow-actor-4">
+            <div class="flow-actor-icon">💾</div>
+            <span>Persist</span>
+          </div>
+          <div class="flow-actor" id="flow-actor-5">
+            <div class="flow-actor-icon">👥</div>
+            <span>Team</span>
+          </div>
+        </div>
+
+        <div class="flow-packet" id="flow-packet"></div>
+        <div class="flow-step-label" id="flow-label">Click "Next Step" to see the learning journey</div>
+
+        <div class="flow-controls">
+          <button class="btn flow-next-btn">Next Step</button>
+          <button class="btn flow-reset-btn">Restart</button>
+          <span class="flow-progress"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quiz -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Check your understanding</h3>
+
+      <div class="quiz-container" id="quiz-module1">
+        <div class="quiz-question-block"
+             data-correct="option-b"
+             data-explanation-right="Exactly! The agent is the trained model — the intelligence. Everything else (tools, files, commands) is the harness that lets the agent act in the world."
+             data-explanation-wrong="Not quite. The code around the model — tools, loops, file access — is the harness. The agent is always the model itself, the trained neural network that makes decisions.">
+          <h3 class="quiz-question">A new startup says they built an "AI agent" using drag-and-drop workflow blocks wired to ChatGPT. What did they actually build?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>A real AI agent — the workflow blocks make it autonomous</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>A harness — the blocks are the vehicle, ChatGPT is the actual agent</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Neither — you need at least 1,000 lines of code to have an agent</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question-block"
+             data-correct="option-c"
+             data-explanation-right="Right! A harness for farming would have soil sensors, irrigation controls, and weather data — different tools, same pattern. The model (the intelligence) is the same across all domains."
+             data-explanation-wrong="Think about the driver/vehicle metaphor. The driver (the AI model) stays the same. What changes is the vehicle — the tools, sensors, and controls available. A coding agent and a farming agent use the same AI, just different harnesses.">
+          <h3 class="quiz-question">You want to build an AI agent that manages a farm. What would change compared to a coding agent?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>You need a completely different AI model trained on agriculture</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Nothing — the same code works for any domain</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>The harness — you'd swap coding tools for soil sensors, irrigation controls, and weather data</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module1')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module1')">Try Again</button>
+      </div>
+    </div>
+
+  </div>
+</section>
+<!-- Module 2: The Engine -->
+<section class="module" id="module-2" style="background: var(--color-bg-warm)">
+  <div class="module-content">
+
+    <div class="module-header animate-in">
+      <span class="module-number">02</span>
+      <h2 class="module-title">The Engine</h2>
+      <p class="module-subtitle">The deceptively simple while loop that powers every AI coding agent</p>
+    </div>
+
+    <!-- Screen 1: The postal service metaphor -->
+    <div class="screen animate-in" style="margin-top: var(--space-12)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Think of a postal sorting office</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Imagine a postal sorting center. A letter arrives. The sorter reads it, decides which department handles it, sends it there, waits for a reply, then checks if there are more letters. If yes, repeat. If no, the shift is done.
+      </p>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        That's literally how an AI agent works. The "letter" is a message. The "sorter" is the <span class="term" data-definition="A language model — an AI that reads text and predicts what should come next. When it's been trained on code, reasoning, and tool use, it can decide what actions to take and when to stop.">model</span>. The "departments" are <span class="term" data-definition="A tool is a function the AI can call to interact with the outside world — like running a shell command, reading a file, or searching the web. The AI decides which tool to use and what inputs to give it.">tools</span>. And the whole thing runs in a <span class="term" data-definition="A while loop is a programming construct that keeps repeating a block of code as long as a condition is true. 'While there are more letters, keep sorting.'">while loop</span>.
+      </p>
+    </div>
+
+    <!-- Screen 2: The core loop, visually -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">The entire secret in one diagram</h3>
+
+      <div class="flow-animation" data-steps='[
+        {"highlight":"flow-actor-1","label":"You type a message: \"Create a hello.py file\""},
+        {"highlight":"flow-actor-1","label":"Your message goes into a list called messages[]","packet":true,"from":"actor-1","to":"actor-2"},
+        {"highlight":"flow-actor-2","label":"The model reads your message and thinks about what to do"},
+        {"highlight":"flow-actor-2","label":"It decides: \"I need to use the write_file tool\"","packet":true,"from":"actor-2","to":"actor-3"},
+        {"highlight":"flow-actor-3","label":"The harness runs the tool: creates hello.py on disk"},
+        {"highlight":"flow-actor-3","label":"The tool result (\"Wrote 42 bytes\") goes back to the model","packet":true,"from":"actor-3","to":"actor-2"},
+        {"highlight":"flow-actor-2","label":"The model reads the result, decides: \"Done! No more tools needed.\""},
+        {"highlight":"flow-actor-2","label":"It responds with text: \"I created hello.py for you.\"","packet":true,"from":"actor-2","to":"actor-1"},
+        {"highlight":"flow-actor-1","label":"You see the response. The loop ends. Waiting for your next message."}
+      ]' style="margin-top: var(--space-6)">
+        <div class="flow-actors">
+          <div class="flow-actor" id="flow-actor-1">
+            <div class="flow-actor-icon">👤</div>
+            <span>You</span>
+          </div>
+          <div class="flow-actor" id="flow-actor-2">
+            <div class="flow-actor-icon">🧠</div>
+            <span>Model</span>
+          </div>
+          <div class="flow-actor" id="flow-actor-3">
+            <div class="flow-actor-icon">🔧</div>
+            <span>Tools</span>
+          </div>
+        </div>
+        <div class="flow-packet" id="flow-packet"></div>
+        <div class="flow-step-label" id="flow-label">Click "Next Step" to trace a real request</div>
+        <div class="flow-controls">
+          <button class="btn flow-next-btn">Next Step</button>
+          <button class="btn flow-reset-btn">Restart</button>
+          <span class="flow-progress"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 3: The actual code -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">The real code — all 15 lines</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        This is from <code>agents/s01_agent_loop.py</code> — the very first session. The entire agent loop that powers everything:
+      </p>
+
+      <div class="translation-block animate-in" style="margin-top: var(--space-6)">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code>
+<span class="code-line"><span class="code-keyword">def</span> <span class="code-function">agent_loop</span>(messages: list):</span>
+<span class="code-line">    <span class="code-keyword">while</span> <span class="code-keyword">True</span>:</span>
+<span class="code-line">        response = client.messages.create(</span>
+<span class="code-line">            model=MODEL, system=SYSTEM,</span>
+<span class="code-line">            messages=messages, tools=TOOLS,</span>
+<span class="code-line">            max_tokens=<span class="code-string">8000</span>,</span>
+<span class="code-line">        )</span>
+<span class="code-line">        messages.append({<span class="code-string">"role"</span>: <span class="code-string">"assistant"</span>,</span>
+<span class="code-line">                         <span class="code-string">"content"</span>: response.content})</span>
+<span class="code-line">        <span class="code-keyword">if</span> response.stop_reason != <span class="code-string">"tool_use"</span>:</span>
+<span class="code-line">            <span class="code-keyword">return</span></span>
+<span class="code-line">        results = []</span>
+<span class="code-line">        <span class="code-keyword">for</span> block <span class="code-keyword">in</span> response.content:</span>
+<span class="code-line">            <span class="code-keyword">if</span> block.type == <span class="code-string">"tool_use"</span>:</span>
+<span class="code-line">                output = run_bash(block.input[<span class="code-string">"command"</span>])</span>
+<span class="code-line">                results.append({...})</span>
+<span class="code-line">        messages.append({<span class="code-string">"role"</span>: <span class="code-string">"user"</span>,</span>
+<span class="code-line">                         <span class="code-string">"content"</span>: results})</span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">PLAIN ENGLISH</span>
+          <div class="translation-lines">
+            <p class="tl">Define the agent loop. It takes a conversation history.</p>
+            <p class="tl">Keep looping forever (until we explicitly stop).</p>
+            <p class="tl">Send the full conversation to Claude and ask for a response.</p>
+            <p class="tl">Tell it which AI model to use and what personality to have.</p>
+            <p class="tl">Give it the conversation so far AND the list of available tools.</p>
+            <p class="tl">Limit the response length.</p>
+            <p class="tl">(end of the API call)</p>
+            <p class="tl">Save what the AI said into the conversation history.</p>
+            <p class="tl">(so next time around the loop, it remembers what it already said)</p>
+            <p class="tl"><strong>KEY LINE:</strong> Did the model ask to use a tool? If NOT...</p>
+            <p class="tl">...then we're done. The model has nothing left to do. Exit.</p>
+            <p class="tl">Otherwise, collect the results of each tool call.</p>
+            <p class="tl">Look through everything the model said...</p>
+            <p class="tl">...find each tool request...</p>
+            <p class="tl">...actually run it (in this case, a shell command)...</p>
+            <p class="tl">...and save the result.</p>
+            <p class="tl">Add the tool results back to the conversation and loop again.</p>
+            <p class="tl">(The model will see what happened and decide what to do next.)</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-accent" style="margin-top: var(--space-8)">
+        <div class="callout-icon">💡</div>
+        <div class="callout-content">
+          <strong class="callout-title">The Golden Rule of Agent Loops</strong>
+          <p>The MODEL decides when to call tools and when to stop. The CODE just executes what the model asks for. This is the fundamental difference between an agent and a script — the AI is in charge, not the programmer.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 4: The group chat - showing the loop in action -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Watch it happen: a real conversation</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Here's what happens inside the loop when you ask "list all Python files":
+      </p>
+
+      <div class="chat-window" id="chat-module2" style="margin-top: var(--space-6)">
+        <div class="chat-messages">
+          <div class="chat-message" data-msg="0" data-sender="user" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-4)">👤</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-4)">You</span>
+              <p>List all Python files in this project</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="1" data-sender="model" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">🧠</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">Claude (thinking)</span>
+              <p>I need to find Python files. I'll use the bash tool to run <code>find . -name "*.py"</code></p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="2" data-sender="tool" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-1)">🔧</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-1)">Bash Tool</span>
+              <p><code>./agents/s01_agent_loop.py<br>./agents/s02_tool_use.py<br>./agents/s03_todo_write.py<br>... (9 more files)</code></p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="3" data-sender="model" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">🧠</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">Claude (stop_reason: "end_turn")</span>
+              <p>I found 12 Python files in the agents/ directory, each representing one session of the harness engineering course. The loop ends here — no more tools needed.</p>
+            </div>
+          </div>
+        </div>
+        <div class="chat-typing" style="display:none">
+          <div class="chat-avatar" id="chat-module2-typing-avatar">?</div>
+          <div class="chat-typing-dots">
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+          </div>
+        </div>
+        <div class="chat-controls">
+          <button class="btn chat-next-btn">Next Message</button>
+          <button class="btn chat-all-btn">Play All</button>
+          <button class="btn chat-reset-btn">Replay</button>
+          <span class="chat-progress"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 5: Tool dispatch -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Adding tools — the loop never changes</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Session 1 has one tool: <code>bash</code>. Session 2 adds three more: <code>read_file</code>, <code>write_file</code>, <code>edit_file</code>. But the loop code is <strong>identical</strong>. Adding a tool just means adding one <span class="term" data-definition="A handler is a function that processes a specific type of request. Think of it like a specialist at a hospital — the ER routes you to the right specialist, who handles your specific problem.">handler</span> to a <span class="term" data-definition="A dispatch map is like a phone directory: it maps a name (like 'bash' or 'read_file') to the function that should handle it. When the model says 'use bash', the code looks up 'bash' in the map and calls the matching function.">dispatch map</span>:
+      </p>
+
+      <div class="translation-block animate-in" style="margin-top: var(--space-6)">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code>
+<span class="code-line">TOOL_HANDLERS = {</span>
+<span class="code-line">    <span class="code-string">"bash"</span>:       <span class="code-keyword">lambda</span> **kw: run_bash(kw[<span class="code-string">"command"</span>]),</span>
+<span class="code-line">    <span class="code-string">"read_file"</span>:  <span class="code-keyword">lambda</span> **kw: run_read(kw[<span class="code-string">"path"</span>]),</span>
+<span class="code-line">    <span class="code-string">"write_file"</span>: <span class="code-keyword">lambda</span> **kw: run_write(kw[<span class="code-string">"path"</span>], kw[<span class="code-string">"content"</span>]),</span>
+<span class="code-line">    <span class="code-string">"edit_file"</span>:  <span class="code-keyword">lambda</span> **kw: run_edit(kw[<span class="code-string">"path"</span>], ...),</span>
+<span class="code-line">}</span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">PLAIN ENGLISH</span>
+          <div class="translation-lines">
+            <p class="tl">This is the dispatch map — a directory of tool names → handlers.</p>
+            <p class="tl">When the model says "bash", run the shell command handler.</p>
+            <p class="tl">When it says "read_file", run the file reading handler.</p>
+            <p class="tl">When it says "write_file", create or overwrite a file.</p>
+            <p class="tl">When it says "edit_file", find-and-replace text in a file.</p>
+            <p class="tl">That's the whole map. Need a new tool? Add one line.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-info" style="margin-top: var(--space-6)">
+        <div class="callout-icon">🔑</div>
+        <div class="callout-content">
+          <strong class="callout-title">Why this matters for you</strong>
+          <p>When you tell an AI coding tool "read the README," it's using this exact pattern — looking up "read_file" in a dispatch map. Understanding this means you can predict what tools are available and phrase your requests to match. Instead of "show me what's in README.md," you can say "read file README.md" — directly mapping to how the tool works.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quiz -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Check your understanding</h3>
+
+      <div class="quiz-container" id="quiz-module2">
+        <div class="quiz-question-block"
+             data-correct="option-b"
+             data-explanation-right="Exactly! The stop_reason field is the traffic signal. When the model sets stop_reason to 'end_turn' instead of 'tool_use', it's telling the harness: I'm done, no more tools needed."
+             data-explanation-wrong="The model is always in charge. It decides by setting stop_reason — when it returns 'tool_use', the loop continues. When it returns 'end_turn', the loop stops. No timer, no line count — just the model's decision.">
+          <h3 class="quiz-question">The agent loop keeps running until... what exactly stops it?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>A timer runs out after 120 seconds</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>The model decides it has nothing left to do (stop_reason is not "tool_use")</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>The code counts the number of tool calls and stops after 10</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question-block"
+             data-correct="option-a"
+             data-explanation-right="Right! That's the elegant design: adding a tool means adding one handler to the dispatch map and one entry to the TOOLS list. The loop code stays exactly the same."
+             data-explanation-wrong="The loop itself never changes when you add tools. You add a new function (the handler) and register it in the dispatch map. The loop already knows how to look up any tool name and call its handler — so it doesn't need to be modified.">
+          <h3 class="quiz-question">You want to add a "search_web" tool to the agent. What do you change?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Write a search_web function and add it to the TOOL_HANDLERS dispatch map</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Rewrite the agent_loop to add a special case for web searches</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Create a separate agent specifically for web searching</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module2')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module2')">Try Again</button>
+      </div>
+    </div>
+
+  </div>
+</section>
+<!-- Module 3: Staying on Track -->
+<section class="module" id="module-3" style="background: var(--color-bg)">
+  <div class="module-content">
+
+    <div class="module-header animate-in">
+      <span class="module-number">03</span>
+      <h2 class="module-title">Staying on Track</h2>
+      <p class="module-subtitle">How the agent plans its work, tracks progress, and delegates subtasks</p>
+    </div>
+
+    <!-- Screen 1: The pilot metaphor -->
+    <div class="screen animate-in" style="margin-top: var(--space-12)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">An agent without a plan drifts</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Imagine a pilot flying across the Pacific. Without a <span class="term" data-definition="A flight plan is a predetermined route filed before takeoff — it lists waypoints, altitudes, and fuel stops. Without one, the pilot would just fly in a general direction and hope for the best.">flight plan</span>, they'd just fly in a vague direction and maybe land somewhere. With a checklist of waypoints, they know exactly where they are, what's next, and how far they've come.
+      </p>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        AI agents have the same problem. Give them a big task ("build a website with login") and they can lose track of what they've done, what's left, and whether they're even on the right track. The fix? Give them a todo list they manage themselves.
+      </p>
+    </div>
+
+    <!-- Screen 2: TodoManager code -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">The agent's flight plan: TodoManager</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        In session 3 (<code>s03_todo_write.py</code>), the agent gets a <code>todo</code> tool. It creates a plan, marks tasks in-progress, then marks them done. Here's what the agent's internal checklist looks like:
+      </p>
+
+      <div class="translation-block animate-in" style="margin-top: var(--space-6)">
+        <div class="translation-code">
+          <span class="translation-label">AGENT'S TODO LIST</span>
+          <pre><code>
+<span class="code-line">[ ] #1: Set up project structure</span>
+<span class="code-line">[>] #2: Create login form  <span class="code-comment">← doing now</span></span>
+<span class="code-line">[x] #3: Add CSS styles     <span class="code-comment">← done</span></span>
+<span class="code-line">[ ] #4: Connect to database</span>
+<span class="code-line">[ ] #5: Add error handling</span>
+<span class="code-line"></span>
+<span class="code-line"><span class="code-comment">(2/5 completed)</span></span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">WHAT'S HAPPENING</span>
+          <div class="translation-lines">
+            <p class="tl">Not started yet — waiting its turn.</p>
+            <p class="tl">Currently working on this — only ONE can be active at a time.</p>
+            <p class="tl">Finished! Checked off permanently.</p>
+            <p class="tl">Coming up next.</p>
+            <p class="tl">Coming up after that.</p>
+            <p class="tl"></p>
+            <p class="tl">A progress tracker so you (and the agent) can see the state at a glance.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 3: The nag reminder -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">The nudge: "Hey, update your todos"</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Agents can forget to update their plan — they get absorbed in the work. The fix is hilariously simple: if the agent hasn't touched its todo list in 3 tool calls, the harness injects a gentle reminder:
+      </p>
+
+      <div class="translation-block animate-in" style="margin-top: var(--space-6)">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code>
+<span class="code-line">rounds_since_todo = 0 <span class="code-keyword">if</span> used_todo <span class="code-keyword">else</span> rounds_since_todo + 1</span>
+<span class="code-line"><span class="code-keyword">if</span> rounds_since_todo >= <span class="code-string">3</span>:</span>
+<span class="code-line">    results.append({</span>
+<span class="code-line">        <span class="code-string">"type"</span>: <span class="code-string">"text"</span>,</span>
+<span class="code-line">        <span class="code-string">"text"</span>: <span class="code-string">"&lt;reminder&gt;Update your todos.&lt;/reminder&gt;"</span></span>
+<span class="code-line">    })</span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">PLAIN ENGLISH</span>
+          <div class="translation-lines">
+            <p class="tl">Count how many rounds since the agent last updated its todos.</p>
+            <p class="tl">If it's been 3 or more rounds without an update...</p>
+            <p class="tl">...sneak a reminder into the tool results...</p>
+            <p class="tl">(disguised as a regular message)</p>
+            <p class="tl">...that says "Hey, update your plan!"</p>
+            <p class="tl">(The agent sees this and goes "oh right, let me check my list.")</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 4: Subagents - the delegation pattern -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Delegation: clean rooms for subtasks</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        When a task gets complex, the main agent can spawn a <span class="term" data-definition="A subagent is a child agent spawned by a parent agent. It gets its own fresh conversation context (empty memory), works on one specific subtask, then returns only a summary to the parent. Think of it like a manager delegating a task to an assistant.">subagent</span> — a child agent with a completely fresh, empty memory. The subagent works on one specific subtask, then returns only a summary. Like sending a colleague to investigate something and bring back a one-page report.
+      </p>
+
+      <div class="chat-window" id="chat-module3" style="margin-top: var(--space-6)">
+        <div class="chat-messages">
+          <div class="chat-message" data-msg="0" data-sender="parent" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">🧠</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">Parent Agent</span>
+              <p>I need to refactor login.py but first I should understand how auth works in this codebase. Let me delegate that investigation.</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="1" data-sender="parent" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">🧠</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">Parent Agent</span>
+              <p>🔧 <strong>tool: task</strong> — Spawning subagent with prompt: "Read all auth-related files and summarize the authentication flow"</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="2" data-sender="child" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-5)">🔍</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-5)">Subagent (fresh context)</span>
+              <p>Starting with an empty mind. Reading auth.py... middleware.py... config.py... Found 3 auth methods: JWT tokens, session cookies, and API keys.</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="3" data-sender="child" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-5)">🔍</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-5)">Subagent → Parent (summary only)</span>
+              <p>"Auth uses JWT for API routes, session cookies for web UI. Token validation in middleware.py line 42. Has a refresh endpoint at /auth/refresh."</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="4" data-sender="parent" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">🧠</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">Parent Agent</span>
+              <p>Got the summary. My context is still clean — I didn't have to read all those files myself. Now I can refactor login.py with full understanding of the auth flow.</p>
+            </div>
+          </div>
+        </div>
+        <div class="chat-typing" style="display:none">
+          <div class="chat-avatar" id="chat-module3-typing-avatar">?</div>
+          <div class="chat-typing-dots">
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+          </div>
+        </div>
+        <div class="chat-controls">
+          <button class="btn chat-next-btn">Next Message</button>
+          <button class="btn chat-all-btn">Play All</button>
+          <button class="btn chat-reset-btn">Replay</button>
+          <span class="chat-progress"></span>
+        </div>
+      </div>
+
+      <div class="callout callout-accent" style="margin-top: var(--space-8)">
+        <div class="callout-icon">💡</div>
+        <div class="callout-content">
+          <strong class="callout-title">Context Isolation = Process Isolation</strong>
+          <p>The subagent pattern is a form of <span class="term" data-definition="Process isolation means keeping separate tasks in separate environments so they can't accidentally interfere with each other. Like soundproof recording booths in a music studio — each session is clean and focused.">process isolation</span>. Each child gets a fresh conversation history (<code>messages = []</code>), so the noise from reading 20 files doesn't pollute the parent's thinking. The parent stays focused on the big picture.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 5: The subagent code -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">The code: fresh context, summary return</h3>
+
+      <div class="translation-block animate-in" style="margin-top: var(--space-6)">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code>
+<span class="code-line"><span class="code-keyword">def</span> <span class="code-function">run_subagent</span>(prompt: str) -> str:</span>
+<span class="code-line">    sub_messages = [{<span class="code-string">"role"</span>: <span class="code-string">"user"</span>,</span>
+<span class="code-line">                     <span class="code-string">"content"</span>: prompt}]</span>
+<span class="code-line">    <span class="code-keyword">for</span> _ <span class="code-keyword">in</span> range(<span class="code-string">30</span>):</span>
+<span class="code-line">        response = client.messages.create(</span>
+<span class="code-line">            model=MODEL,</span>
+<span class="code-line">            system=SUBAGENT_SYSTEM,</span>
+<span class="code-line">            messages=sub_messages, ...)</span>
+<span class="code-line">        <span class="code-keyword">if</span> response.stop_reason != <span class="code-string">"tool_use"</span>:</span>
+<span class="code-line">            <span class="code-keyword">break</span></span>
+<span class="code-line">        <span class="code-comment"># execute tools, append results...</span></span>
+<span class="code-line">    <span class="code-keyword">return</span> <span class="code-string">"..."</span>.join(b.text <span class="code-keyword">for</span> b ...)</span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">PLAIN ENGLISH</span>
+          <div class="translation-lines">
+            <p class="tl">Define a function that spawns a subagent with one task.</p>
+            <p class="tl">Start with a <strong>fresh, empty</strong> conversation.</p>
+            <p class="tl">The only thing in it is the task prompt.</p>
+            <p class="tl">Safety limit: max 30 loop cycles (so it can't run forever).</p>
+            <p class="tl">Run the same agent loop pattern we learned in Module 2.</p>
+            <p class="tl">(Same model, but a different system prompt for subagents.)</p>
+            <p class="tl">(Using the child's fresh message history, not the parent's.)</p>
+            <p class="tl">When the model stops calling tools...</p>
+            <p class="tl">...exit the loop.</p>
+            <p class="tl">(While it's working, execute tools and feed results back.)</p>
+            <p class="tl">Return ONLY the final text summary — everything else is discarded.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quiz -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Check your understanding</h3>
+
+      <div class="quiz-container" id="quiz-module3">
+        <div class="quiz-question-block"
+             data-correct="option-b"
+             data-explanation-right="Exactly! By giving each research task its own fresh context, neither investigation pollutes the other. The main agent stays clean and gets two concise summaries to work with."
+             data-explanation-wrong="Think about context pollution. If the agent reads 50 files for both topics in the same conversation, all that noise stays in its memory. By using subagents, each investigation gets a fresh, focused workspace, and the parent only gets the key findings.">
+          <h3 class="quiz-question">Your agent needs to investigate two unrelated things: how the payment system works AND how the notification system works. What approach keeps things cleanest?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Have the agent read all relevant files one by one in the main conversation</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Spawn two subagents — one for each investigation — and get back summaries</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Ask the AI to "just figure it out" without any delegation</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question-block"
+             data-correct="option-c"
+             data-explanation-right="That's the purpose! The nag reminder catches the agent when it gets absorbed in work and forgets to update its progress tracking. Without it, you'd have no visibility into what the agent is doing."
+             data-explanation-wrong="The nag reminder is specifically about todo tracking discipline. If the agent hasn't touched its todo list in 3 tool calls, the harness injects a gentle 'update your todos' message to keep progress visible.">
+          <h3 class="quiz-question">What problem does the "nag reminder" solve?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Prevents the agent from making errors in its code</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Stops the agent from running too many tools at once</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Nudges the agent to update its progress checklist when it gets absorbed in work</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module3')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module3')">Try Again</button>
+      </div>
+    </div>
+
+  </div>
+</section>
+<!-- Module 4: Knowledge & Memory -->
+<section class="module" id="module-4" style="background: var(--color-bg-warm)">
+  <div class="module-content">
+
+    <div class="module-header animate-in">
+      <span class="module-number">04</span>
+      <h2 class="module-title">Knowledge & Memory</h2>
+      <p class="module-subtitle">How the agent loads expertise on demand and keeps working forever without running out of memory</p>
+    </div>
+
+    <!-- Screen 1: Library metaphor -->
+    <div class="screen animate-in" style="margin-top: var(--space-12)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">The library card catalog</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Imagine a university library. You don't carry every book in your backpack — you carry a <strong>catalog card</strong> that lists what books exist. When you need one, you walk to the shelf and grab it.
+      </p>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        AI agents work the same way. Stuffing all knowledge into the <span class="term" data-definition="The system prompt is the initial instruction given to an AI model before any user conversation. It sets the personality, rules, and context the AI should follow. Think of it as the agent's 'briefing packet' before a mission.">system prompt</span> wastes precious <span class="term" data-definition="The context window is the total amount of text an AI can 'see' at once — including the system prompt, conversation history, and current message. Think of it as the AI's working memory or desk size. Bigger context = more papers it can look at simultaneously.">context window</span> space. Instead, you show the catalog upfront and load the full book only when needed.
+      </p>
+    </div>
+
+    <!-- Screen 2: Two-layer skill loading -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Two-layer skill loading</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Session 5 (<code>s05_skill_loading.py</code>) implements this library pattern with two layers:
+      </p>
+
+      <div class="pattern-cards" style="margin-top: var(--space-6)">
+        <div class="pattern-card" style="border-top: 3px solid var(--color-actor-4)">
+          <div class="pattern-icon" style="background: var(--color-actor-4)">📇</div>
+          <h4 class="pattern-title">Layer 1: The Catalog</h4>
+          <p class="pattern-desc">Short descriptions of each skill go in the <span class="term" data-definition="The system prompt is the opening instruction that shapes the AI's behavior for the entire conversation. It's like the rules posted on the wall of the sorting office — always visible, always in effect.">system prompt</span>. Costs ~100 <span class="term" data-definition="Tokens are the units AI models use to measure text. Roughly, 1 token ≈ 4 characters or ¾ of a word. 'Hello world' is about 2 tokens. Context windows are measured in tokens.">tokens</span> per skill — almost free.</p>
+        </div>
+        <div class="pattern-card" style="border-top: 3px solid var(--color-actor-2)">
+          <div class="pattern-icon" style="background: var(--color-actor-2)">📖</div>
+          <h4 class="pattern-title">Layer 2: The Book</h4>
+          <p class="pattern-desc">When the model calls <code>load_skill("pdf")</code>, the full skill body is returned via <span class="term" data-definition="A tool_result is the response that comes back after a tool executes. When the AI calls 'read_file', the tool_result is the file contents. It gets injected into the conversation as if a user sent it — so the model can see and use the result.">tool_result</span>. The model reads it, follows the instructions, then the knowledge stays in context as long as needed.</p>
+        </div>
+      </div>
+
+      <div class="translation-block animate-in" style="margin-top: var(--space-8)">
+        <div class="translation-code">
+          <span class="translation-label">SYSTEM PROMPT (LAYER 1)</span>
+          <pre><code>
+<span class="code-line">You are a coding agent.</span>
+<span class="code-line">Skills available:</span>
+<span class="code-line">  - <span class="code-function">pdf</span>: Process PDF files...</span>
+<span class="code-line">  - <span class="code-function">code-review</span>: Review code...</span>
+<span class="code-line">  - <span class="code-function">mcp-builder</span>: Build MCP servers...</span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">WHAT THE AI SEES</span>
+          <div class="translation-lines">
+            <p class="tl">The AI's identity and mission.</p>
+            <p class="tl">A short menu of available skills — just names and one-liners.</p>
+            <p class="tl">If someone asks about PDFs, I should load this skill first.</p>
+            <p class="tl">If someone asks for a code review, I have that skill.</p>
+            <p class="tl">If someone wants to build an MCP server, there's a skill for that.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 3: SKILL.md file -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Where skills live: SKILL.md files</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Each skill is a folder with a <code>SKILL.md</code> file. The file has <span class="term" data-definition="Frontmatter is a block of metadata at the top of a file, enclosed between two lines of triple dashes (---). It contains structured data like the skill name and description, separate from the actual content below it.">YAML frontmatter</span> (the catalog entry) and a body (the full instructions):
+      </p>
+
+      <div class="translation-block animate-in" style="margin-top: var(--space-6)">
+        <div class="translation-code">
+          <span class="translation-label">SKILL.md FILE</span>
+          <pre><code>
+<span class="code-line"><span class="code-comment">---</span></span>
+<span class="code-line"><span class="code-property">name</span>: pdf</span>
+<span class="code-line"><span class="code-property">description</span>: <span class="code-string">"Process PDF files"</span></span>
+<span class="code-line"><span class="code-comment">---</span></span>
+<span class="code-line"></span>
+<span class="code-line"># PDF Processing Skill</span>
+<span class="code-line"></span>
+<span class="code-line">Step 1: Extract text using PyPDF2...</span>
+<span class="code-line">Step 2: If scanned, use OCR via...</span>
+<span class="code-line">Step 3: Structure the output as...</span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">WHAT EACH PART DOES</span>
+          <div class="translation-lines">
+            <p class="tl">Start of the metadata section (frontmatter).</p>
+            <p class="tl">Skill name — used to call <code>load_skill("pdf")</code>.</p>
+            <p class="tl">Short description — shown in Layer 1 (the catalog).</p>
+            <p class="tl">End of metadata. Everything below is the body.</p>
+            <p class="tl"></p>
+            <p class="tl">The full instructions start here — this is Layer 2.</p>
+            <p class="tl"></p>
+            <p class="tl">Detailed step-by-step guidance the agent follows.</p>
+            <p class="tl">Edge cases and alternative approaches.</p>
+            <p class="tl">Output formatting rules.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 4: Context compression -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">The memory problem: context fills up</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Every message, every tool call, every file the agent reads — it all stays in the conversation history. After a long session, the <span class="term" data-definition="The context window is the AI's working memory — a fixed-size buffer that holds everything the AI can 'see' at once. When it fills up, the AI literally cannot accept more input. Most modern models have 128K-200K token context windows.">context window</span> fills up and the agent can't think anymore.
+      </p>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Session 6 (<code>s06_context_compact.py</code>) solves this with a three-layer compression pipeline — like a note-taking system that keeps essential information and discards the noise:
+      </p>
+
+      <div class="flow-animation" data-steps='[
+        {"highlight":"flow-actor-1","label":"Layer 1 (micro_compact): Every turn, old tool results get replaced with one-line summaries. Example: a 500-line bash output becomes \"[Previous: used bash]\""},
+        {"highlight":"flow-actor-1","label":"Exception: read_file results are kept! They are reference material the agent might need again"},
+        {"highlight":"flow-actor-2","label":"Layer 2 (auto_compact): When tokens exceed 50,000, the full conversation is saved to disk as a transcript file"},
+        {"highlight":"flow-actor-2","label":"Then the AI summarizes the entire conversation into a few paragraphs"},
+        {"highlight":"flow-actor-2","label":"All messages are replaced with just that summary — the context is now tiny again"},
+        {"highlight":"flow-actor-3","label":"Layer 3 (manual compact): The agent can call the compact tool itself when it feels the context getting heavy"}
+      ]' style="margin-top: var(--space-8)">
+        <div class="flow-actors">
+          <div class="flow-actor" id="flow-actor-1">
+            <div class="flow-actor-icon">🔬</div>
+            <span>Micro</span>
+          </div>
+          <div class="flow-actor" id="flow-actor-2">
+            <div class="flow-actor-icon">📦</div>
+            <span>Auto</span>
+          </div>
+          <div class="flow-actor" id="flow-actor-3">
+            <div class="flow-actor-icon">🎛️</div>
+            <span>Manual</span>
+          </div>
+        </div>
+        <div class="flow-packet" id="flow-packet"></div>
+        <div class="flow-step-label" id="flow-label">Click "Next Step" to see the three compression layers</div>
+        <div class="flow-controls">
+          <button class="btn flow-next-btn">Next Step</button>
+          <button class="btn flow-reset-btn">Restart</button>
+          <span class="flow-progress"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 5: Before and after compression -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Before and after: compression in action</h3>
+
+      <div class="translation-block animate-in" style="margin-top: var(--space-6)">
+        <div class="translation-code">
+          <span class="translation-label">BEFORE (BLOATED)</span>
+          <pre><code>
+<span class="code-line"><span class="code-comment"># 47,000 tokens of conversation:</span></span>
+<span class="code-line">User: "Fix the login bug"</span>
+<span class="code-line">AI: calls bash("grep -r login...")</span>
+<span class="code-line">Result: <span class="code-string">500 lines of grep output</span></span>
+<span class="code-line">AI: calls read_file("auth.py")</span>
+<span class="code-line">Result: <span class="code-string">200 lines of Python code</span></span>
+<span class="code-line">AI: calls bash("python -m pytest...")</span>
+<span class="code-line">Result: <span class="code-string">300 lines of test output</span></span>
+<span class="code-line">AI: calls edit_file("auth.py", ...)</span>
+<span class="code-line">Result: <span class="code-string">"Edited auth.py"</span></span>
+<span class="code-line"><span class="code-comment"># ... 30 more tool calls ...</span></span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">AFTER (COMPRESSED)</span>
+          <div class="translation-lines">
+            <p class="tl"><strong>~2,000 tokens after compression:</strong></p>
+            <p class="tl">[Conversation compressed. Transcript: .transcripts/transcript_1712345678.jsonl]</p>
+            <p class="tl"></p>
+            <p class="tl"><strong>Summary:</strong></p>
+            <p class="tl">Fixed login bug in auth.py. The issue was a missing token refresh check on line 42.</p>
+            <p class="tl">Changed the validation logic to check token expiry before auth.</p>
+            <p class="tl">All 12 tests passing. auth.py and middleware.py were modified.</p>
+            <p class="tl"></p>
+            <p class="tl"><em>Full transcript saved to disk if we ever need the details.</em></p>
+            <p class="tl"></p>
+            <p class="tl"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-accent" style="margin-top: var(--space-8)">
+        <div class="callout-icon">💡</div>
+        <div class="callout-content">
+          <strong class="callout-title">Strategic Forgetting</strong>
+          <p>Context compression is <em>strategic forgetting</em> — the agent deliberately discards details it no longer needs, while keeping key decisions, current state, and what's left to do. This is why AI agents can work on long, complex tasks without losing their mind. The full transcript is always saved to disk, so nothing is truly lost.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quiz -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Check your understanding</h3>
+
+      <div class="quiz-container" id="quiz-module4">
+        <div class="quiz-question-block"
+             data-correct="option-b"
+             data-explanation-right="Right! Two-layer loading means the catalog (short descriptions) is always visible in the system prompt, but the full instructions are only loaded when needed. This keeps the system prompt small — maybe 200 tokens for 10 skills instead of 10,000 for all of them at once."
+             data-explanation-wrong="Think about the library metaphor. You don't photocopy every book and carry them all — you carry a catalog of what's available, then grab specific books when you need them. Layer 1 = catalog in system prompt. Layer 2 = full book loaded on demand via tool_result.">
+          <h3 class="quiz-question">Why does the agent use two-layer skill loading instead of putting all skill instructions in the system prompt?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>The AI model can't read long system prompts</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Full instructions for all skills would waste precious context window space — most won't be needed in any given session</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Skills need to be kept secret from the user</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question-block"
+             data-correct="option-a"
+             data-explanation-right="Correct! read_file results are reference material the agent might need to look at again. Compressing them would force the agent to re-read the same files, wasting time and API calls. Other tool outputs (like 'Edited auth.py' or 'Wrote 42 bytes') are one-time confirmations that can safely be summarized."
+             data-explanation-wrong="The micro_compact layer specifically preserves read_file results because they contain reference material. A bash output like '42 tests passed' can be safely compressed to '[Previous: used bash]' — the important thing is it passed. But file contents might be needed for ongoing reference.">
+          <h3 class="quiz-question">In micro_compact (Layer 1), why are read_file results preserved while other tool results get compressed?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>File contents are reference material the agent may need to refer back to — compressing them would force unnecessary re-reads</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>read_file results are always small so compression wouldn't help</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>It's a bug — all tool results should be compressed equally</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module4')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module4')">Try Again</button>
+      </div>
+    </div>
+
+  </div>
+</section>
+<!-- Module 5: Persistence -->
+<section class="module" id="module-5" style="background: var(--color-bg)">
+  <div class="module-content">
+
+    <div class="module-header animate-in">
+      <span class="module-number">05</span>
+      <h2 class="module-title">Persistence</h2>
+      <p class="module-subtitle">How the agent saves its goals to disk, tracks dependencies, and runs things in the background</p>
+    </div>
+
+    <!-- Screen 1: Construction site metaphor -->
+    <div class="screen animate-in" style="margin-top: var(--space-12)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">The construction site whiteboard</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        On a construction site, the foreman doesn't keep the project plan in their head. It's on a whiteboard in the office — visible to everyone, surviving shift changes, and showing what blocks what. "Can't pour concrete until the foundation is inspected. Can't do plumbing until concrete is set."
+      </p>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        The TodoManager from Module 3 lives in <em>conversation memory</em> — if the context gets compressed, the todos vanish. Session 7 (<code>s07_task_system.py</code>) moves the plan to <strong>disk</strong>, where it survives anything.
+      </p>
+    </div>
+
+    <!-- Screen 2: Task files -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Tasks as files: surviving compression</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Each task is a <span class="term" data-definition="JSON (JavaScript Object Notation) is a text format for storing structured data. It uses curly braces {} for objects and square brackets [] for lists. Think of it as a universal way for programs to write notes that other programs can read.">JSON</span> file in a <code>.tasks/</code> folder. Even if the conversation is completely reset, the tasks are still there:
+      </p>
+
+      <div class="translation-block animate-in" style="margin-top: var(--space-6)">
+        <div class="translation-code">
+          <span class="translation-label">.tasks/task_2.json</span>
+          <pre><code>
+<span class="code-line">{</span>
+<span class="code-line">  <span class="code-property">"id"</span>: <span class="code-string">2</span>,</span>
+<span class="code-line">  <span class="code-property">"subject"</span>: <span class="code-string">"Add user authentication"</span>,</span>
+<span class="code-line">  <span class="code-property">"description"</span>: <span class="code-string">"JWT-based login flow"</span>,</span>
+<span class="code-line">  <span class="code-property">"status"</span>: <span class="code-string">"pending"</span>,</span>
+<span class="code-line">  <span class="code-property">"blockedBy"</span>: [<span class="code-string">1</span>],</span>
+<span class="code-line">  <span class="code-property">"owner"</span>: <span class="code-string">""</span></span>
+<span class="code-line">}</span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">PLAIN ENGLISH</span>
+          <div class="translation-lines">
+            <p class="tl">Open this task's data file.</p>
+            <p class="tl">Task number 2.</p>
+            <p class="tl">What needs to be done — the goal.</p>
+            <p class="tl">More detail about how to do it.</p>
+            <p class="tl">Current state: not started yet.</p>
+            <p class="tl"><strong>KEY:</strong> Can't start until Task 1 is finished. This is the dependency.</p>
+            <p class="tl">No one is working on it yet (later used for team assignments).</p>
+            <p class="tl">End of task data.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 3: Dependency graph -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Dependencies: what blocks what</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        When a task is completed, it automatically unblocks everything waiting on it. Like dominoes — finishing "set up database" automatically frees "add user auth" to start:
+      </p>
+
+      <div class="flow-animation" data-steps='[
+        {"highlight":"flow-actor-1","label":"Task 1: Set up database schema — status: in_progress"},
+        {"highlight":"flow-actor-2","label":"Task 2: Add user authentication — status: pending (blocked by Task 1)"},
+        {"highlight":"flow-actor-3","label":"Task 3: Build API endpoints — status: pending (blocked by Tasks 1 AND 2)"},
+        {"highlight":"flow-actor-1","label":"Task 1 is completed! The system calls _clear_dependency(1)...","packet":true,"from":"actor-1","to":"actor-2"},
+        {"highlight":"flow-actor-2","label":"Task 2 is unblocked! blockedBy is now empty. It can start."},
+        {"highlight":"flow-actor-2","label":"Task 2 is completed!","packet":true,"from":"actor-2","to":"actor-3"},
+        {"highlight":"flow-actor-3","label":"Task 3 is unblocked! Both dependencies are done. Ready to go."}
+      ]' style="margin-top: var(--space-6)">
+        <div class="flow-actors">
+          <div class="flow-actor" id="flow-actor-1">
+            <div class="flow-actor-icon">1️⃣</div>
+            <span>Database</span>
+          </div>
+          <div class="flow-actor" id="flow-actor-2">
+            <div class="flow-actor-icon">2️⃣</div>
+            <span>Auth</span>
+          </div>
+          <div class="flow-actor" id="flow-actor-3">
+            <div class="flow-actor-icon">3️⃣</div>
+            <span>API</span>
+          </div>
+        </div>
+        <div class="flow-packet" id="flow-packet"></div>
+        <div class="flow-step-label" id="flow-label">Click "Next Step" to see dependencies resolve</div>
+        <div class="flow-controls">
+          <button class="btn flow-next-btn">Next Step</button>
+          <button class="btn flow-reset-btn">Restart</button>
+          <span class="flow-progress"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 4: Todo vs Task comparison -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Todos vs Tasks: what changed?</h3>
+
+      <div class="pattern-cards" style="margin-top: var(--space-6)">
+        <div class="pattern-card" style="border-top: 3px solid var(--color-actor-3)">
+          <div class="pattern-icon" style="background: var(--color-actor-3)">📝</div>
+          <h4 class="pattern-title">Todos (Session 3)</h4>
+          <p class="pattern-desc">Live in conversation memory. Vanish on compression. Simple flat list. Good for single-session work.</p>
+        </div>
+        <div class="pattern-card" style="border-top: 3px solid var(--color-actor-2)">
+          <div class="pattern-icon" style="background: var(--color-actor-2)">📋</div>
+          <h4 class="pattern-title">Tasks (Session 7)</h4>
+          <p class="pattern-desc">Live on disk as JSON files. Survive compression, restarts, even new conversations. Have dependencies (<code>blockedBy</code>). Can be assigned to team members.</p>
+        </div>
+      </div>
+
+      <div class="callout callout-accent" style="margin-top: var(--space-8)">
+        <div class="callout-icon">💡</div>
+        <div class="callout-content">
+          <strong class="callout-title">State That Outlives the Conversation</strong>
+          <p>This is one of the most important patterns in software: <span class="term" data-definition="Persistence means storing data so it survives beyond the current session. Data in memory vanishes when the program ends; data on disk (files, databases) persists until explicitly deleted.">persisting</span> state to disk. The conversation can be compressed, the agent can restart, but the task board on disk remains intact. Any new conversation can pick up where the last one left off by reading the <code>.tasks/</code> folder.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 5: Background tasks -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Background work: the agent keeps thinking</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Some operations take time — running a test suite, building a project, installing packages. Session 8 (<code>s08_background_tasks.py</code>) lets the agent kick off slow commands in a <span class="term" data-definition="A daemon thread is a background worker that runs independently of the main program. Like a dishwasher — you start it and walk away; it notifies you when it's done. If the main program ends, daemon threads are automatically stopped.">daemon thread</span> and keep working on other things. When the background task finishes, a notification is injected into the conversation.
+      </p>
+
+      <div class="chat-window" id="chat-module5" style="margin-top: var(--space-6)">
+        <div class="chat-messages">
+          <div class="chat-message" data-msg="0" data-sender="user" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-4)">👤</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-4)">You</span>
+              <p>Run the full test suite and also fix the header component</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="1" data-sender="agent" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">🧠</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">Agent</span>
+              <p>I'll kick off the test suite in the background (it takes ~2 min). Meanwhile, let me fix the header.</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="2" data-sender="agent" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">🧠</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">Agent</span>
+              <p>🔧 <strong>bg_bash</strong>: <code>python -m pytest tests/ -v</code> → Running in background (job_1)</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="3" data-sender="agent" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">🧠</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">Agent</span>
+              <p>Now fixing the header... reading header.tsx... editing the padding... done! Header component fixed.</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="4" data-sender="notification" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-5)">🔔</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-5)">Background Notification</span>
+              <p>✅ <strong>job_1 completed</strong>: 47/47 tests passed. No failures.</p>
+            </div>
+          </div>
+        </div>
+        <div class="chat-typing" style="display:none">
+          <div class="chat-avatar" id="chat-module5-typing-avatar">?</div>
+          <div class="chat-typing-dots">
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+          </div>
+        </div>
+        <div class="chat-controls">
+          <button class="btn chat-next-btn">Next Message</button>
+          <button class="btn chat-all-btn">Play All</button>
+          <button class="btn chat-reset-btn">Replay</button>
+          <span class="chat-progress"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quiz -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Check your understanding</h3>
+
+      <div class="quiz-container" id="quiz-module5">
+        <div class="quiz-question-block"
+             data-correct="option-c"
+             data-explanation-right="Right! The whole point of moving from in-memory todos (s03) to on-disk tasks (s07) is that they persist. When the context gets compressed in auto_compact, the conversation summary might mention tasks, but the authoritative source is always the JSON files in .tasks/. The agent can re-read them at any time."
+             data-explanation-wrong="The key insight is WHERE the data lives. Todos in conversation memory get swept up in compression. But task files on disk are independent of the conversation — they survive compression, restarts, even completely new sessions. The agent reads .tasks/ whenever it needs to know the plan.">
+          <h3 class="quiz-question">The agent has been working for 2 hours and auto_compact triggers, compressing the entire conversation into a summary. What happens to the task plan?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>The tasks are lost — the agent has to recreate them</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>The tasks are included in the compression summary automatically</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Nothing — tasks live on disk in .tasks/ folder, completely independent of the conversation</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question-block"
+             data-correct="option-b"
+             data-explanation-right="Exactly! When Task 1 is completed, the system automatically checks all other tasks and removes '1' from their blockedBy lists. This is the _clear_dependency method — it cascades the completion through the graph."
+             data-explanation-wrong="Dependencies are resolved automatically. When a task is marked 'completed', the _clear_dependency() method scans all other tasks and removes the completed task ID from their blockedBy arrays. No manual intervention needed — the dominos fall on their own.">
+          <h3 class="quiz-question">Task 2 has <code>"blockedBy": [1]</code>. What happens when Task 1 is marked completed?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Nothing — someone has to manually unblock Task 2</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Task 1 is automatically removed from Task 2s blockedBy list, unblocking it</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Task 2 is automatically started</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module5')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module5')">Try Again</button>
+      </div>
+    </div>
+
+  </div>
+</section>
+<!-- Module 6: The Team -->
+<section class="module" id="module-6" style="background: var(--color-bg-warm)">
+  <div class="module-content">
+
+    <div class="module-header animate-in">
+      <span class="module-number">06</span>
+      <h2 class="module-title">The Team</h2>
+      <p class="module-subtitle">From solo agent to an entire squad — teammates, mailboxes, protocols, and autonomous work</p>
+    </div>
+
+    <!-- Screen 1: Film crew metaphor -->
+    <div class="screen animate-in" style="margin-top: var(--space-12)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">From one-person crew to a film production</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        So far, everything has been a solo artist. One agent, one task. But real projects need a team — like a film production. You have a director (lead agent), a cinematographer (frontend specialist), a sound engineer (backend specialist), and a props department (testing specialist). Everyone works in parallel, communicates through walkie-talkies, and follows shared protocols.
+      </p>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Sessions 9-12 build this entire coordination system, one layer at a time.
+      </p>
+    </div>
+
+    <!-- Screen 2: Subagent vs Teammate -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Subagents were disposable. Teammates persist.</h3>
+
+      <div class="pattern-cards" style="margin-top: var(--space-6)">
+        <div class="pattern-card" style="border-top: 3px solid var(--color-actor-3)">
+          <div class="pattern-icon" style="background: var(--color-actor-3)">🔍</div>
+          <h4 class="pattern-title">Subagent (Session 4)</h4>
+          <p class="pattern-desc">Spawned → does one task → returns summary → <strong>destroyed</strong>. Like hiring a temp worker. No memory between tasks.</p>
+        </div>
+        <div class="pattern-card" style="border-top: 3px solid var(--color-actor-2)">
+          <div class="pattern-icon" style="background: var(--color-actor-2)">👥</div>
+          <h4 class="pattern-title">Teammate (Session 9)</h4>
+          <p class="pattern-desc">Spawned → works → goes idle → gets new work → works → ... → <strong>shuts down when asked</strong>. Like a full-time employee. Has a name, a role, and a persistent inbox.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 3: JSONL mailboxes -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Communication: file-based mailboxes</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        How do teammates talk? Through <span class="term" data-definition="JSONL (JSON Lines) is a format where each line of a file is a separate JSON object. Think of it like a text message thread — each line is one message, and you can keep adding new ones by appending to the end of the file.">JSONL</span> files — each teammate gets their own inbox file. Sending a message is literally appending a line to a file. Reading the inbox is reading the file and clearing it.
+      </p>
+
+      <div class="translation-block animate-in" style="margin-top: var(--space-6)">
+        <div class="translation-code">
+          <span class="translation-label">.team/inbox/alice.jsonl</span>
+          <pre><code>
+<span class="code-line">{"type":"message","from":"lead",</span>
+<span class="code-line"> "content":"Fix the login bug in auth.py"}</span>
+<span class="code-line">{"type":"message","from":"bob",</span>
+<span class="code-line"> "content":"I updated the DB schema, you may</span>
+<span class="code-line"> need to adjust the auth queries"}</span>
+<span class="code-line">{"type":"broadcast","from":"lead",</span>
+<span class="code-line"> "content":"Deploy freeze at 5pm today"}</span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">PLAIN ENGLISH</span>
+          <div class="translation-lines">
+            <p class="tl">A direct message from the lead agent to Alice.</p>
+            <p class="tl">"Here's your assignment."</p>
+            <p class="tl">A message from another teammate, Bob.</p>
+            <p class="tl">"Heads up — I changed something that</p>
+            <p class="tl">might affect your work."</p>
+            <p class="tl">A broadcast sent to ALL teammates at once.</p>
+            <p class="tl">"Everyone stop pushing code at 5pm."</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-info" style="margin-top: var(--space-6)">
+        <div class="callout-icon">🔑</div>
+        <div class="callout-content">
+          <strong class="callout-title">Why files? Why not a database?</strong>
+          <p>Files are the simplest possible <span class="term" data-definition="IPC stands for Inter-Process Communication — methods for separate programs (or agents) to send messages to each other. Common approaches include files, sockets, pipes, and message queues.">IPC</span> mechanism. No setup, no server, no dependencies. Append a line = send a message. Read and clear = check inbox. It works across threads, processes, even machines (via shared filesystem). The simplicity is the point.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 4: The group chat - team coordination -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Watch a team coordinate</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        The lead spawns two teammates, assigns them work, and they communicate through their mailboxes:
+      </p>
+
+      <div class="chat-window" id="chat-module6" style="margin-top: var(--space-6)">
+        <div class="chat-messages">
+          <div class="chat-message" data-msg="0" data-sender="lead" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-1)">👑</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-1)">Lead Agent</span>
+              <p>Big project: build a REST API with auth. I'll spawn two teammates.</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="1" data-sender="lead" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-1)">👑</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-1)">Lead Agent</span>
+              <p>🔧 <strong>spawn_teammate</strong>("alice", role: "backend", task: "Build the database schema and API routes")</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="2" data-sender="lead" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-1)">👑</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-1)">Lead Agent</span>
+              <p>🔧 <strong>spawn_teammate</strong>("bob", role: "auth", task: "Implement JWT authentication")</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="3" data-sender="alice" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">🅰️</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">Alice (backend)</span>
+              <p>Schema done! Created users, posts, and comments tables. Sending Bob a message about the user table structure...</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="4" data-sender="alice" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">🅰️</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">Alice → Bob (via mailbox)</span>
+              <p>📬 "User table has id, email, password_hash, created_at. Use email as login identifier."</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="5" data-sender="bob" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-5)">🅱️</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-5)">Bob (auth)</span>
+              <p>Got Alice's message. Building JWT auth with email-based login. Token expires in 24h with refresh endpoint at /auth/refresh.</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="6" data-sender="lead" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-1)">👑</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-1)">Lead Agent</span>
+              <p>Both teammates working in parallel. I can see their status: Alice = idle (done with schema), Bob = working. The project is moving 2x faster than solo work.</p>
+            </div>
+          </div>
+        </div>
+        <div class="chat-typing" style="display:none">
+          <div class="chat-avatar" id="chat-module6-typing-avatar">?</div>
+          <div class="chat-typing-dots">
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+          </div>
+        </div>
+        <div class="chat-controls">
+          <button class="btn chat-next-btn">Next Message</button>
+          <button class="btn chat-all-btn">Play All</button>
+          <button class="btn chat-reset-btn">Replay</button>
+          <span class="chat-progress"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 5: Advancing to autonomous -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">The final evolution: autonomous teams</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        The journey from Session 9 to Session 12 adds three more layers of sophistication:
+      </p>
+
+      <div class="numbered-steps" style="margin-top: var(--space-6)">
+        <div class="flow-steps" style="flex-direction: column; gap: var(--space-4);">
+          <div class="flow-step" style="display: flex; align-items: flex-start; gap: var(--space-4); padding: var(--space-4) var(--space-6); background: var(--color-surface); border-radius: var(--radius-md); box-shadow: var(--shadow-sm);">
+            <div class="flow-step-num">10</div>
+            <div>
+              <strong style="font-family: var(--font-display)">Team Protocols</strong>
+              <p style="margin-top: var(--space-2); font-size: var(--text-sm); color: var(--color-text-secondary);">Shared communication rules: <span class="term" data-definition="A Finite State Machine (FSM) is a system with a fixed set of states and rules for transitioning between them. Think of a traffic light: Green → Yellow → Red → Green. It can only be in one state at a time, and transitions follow strict rules.">state machines</span> for shutdown approval and plan review. One request-response pattern drives all negotiation between agents.</p>
+            </div>
+          </div>
+          <div class="flow-step" style="display: flex; align-items: flex-start; gap: var(--space-4); padding: var(--space-4) var(--space-6); background: var(--color-surface); border-radius: var(--radius-md); box-shadow: var(--shadow-sm);">
+            <div class="flow-step-num">11</div>
+            <div>
+              <strong style="font-family: var(--font-display)">Autonomous Agents</strong>
+              <p style="margin-top: var(--space-2); font-size: var(--text-sm); color: var(--color-text-secondary);">Agents don't wait for assignments. They scan the <span class="term" data-definition="A task board is the collection of all tasks in .tasks/ — showing what's pending, in-progress, blocked, and completed. Like a kanban board on a wall.">task board</span>, find unblocked tasks, claim them, and start working. The lead doesn't micromanage — teammates self-organize.</p>
+            </div>
+          </div>
+          <div class="flow-step" style="display: flex; align-items: flex-start; gap: var(--space-4); padding: var(--space-4) var(--space-6); background: var(--color-surface); border-radius: var(--radius-md); box-shadow: var(--shadow-sm);">
+            <div class="flow-step-num">12</div>
+            <div>
+              <strong style="font-family: var(--font-display)">Worktree Isolation</strong>
+              <p style="margin-top: var(--space-2); font-size: var(--text-sm); color: var(--color-text-secondary);">Each agent works in its own <span class="term" data-definition="A git worktree is a separate working directory linked to the same repository. Multiple worktrees let multiple people (or agents) edit different files simultaneously without conflicts — like giving each team member their own copy of the codebase.">git worktree</span> — a separate copy of the codebase. No file conflicts. Each agent's workspace is bound to their task ID.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 6: The complete picture -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">The complete architecture — all 12 sessions</h3>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        Every session added exactly one mechanism. None changed the core loop. Here's the full stack:
+      </p>
+
+      <div class="translation-block animate-in" style="margin-top: var(--space-6)">
+        <div class="translation-code">
+          <span class="translation-label">THE FULL HARNESS</span>
+          <pre><code>
+<span class="code-line"><span class="code-comment">Phase 1: THE LOOP</span></span>
+<span class="code-line">s01  while + stop_reason          <span class="code-string">[1 tool]</span></span>
+<span class="code-line">s02  dispatch map: name→handler   <span class="code-string">[4 tools]</span></span>
+<span class="code-line"></span>
+<span class="code-line"><span class="code-comment">Phase 2: PLANNING & KNOWLEDGE</span></span>
+<span class="code-line">s03  TodoManager + nag reminder   <span class="code-string">[5 tools]</span></span>
+<span class="code-line">s04  fresh messages[] per child   <span class="code-string">[5 tools]</span></span>
+<span class="code-line">s05  SKILL.md via tool_result     <span class="code-string">[5 tools]</span></span>
+<span class="code-line">s06  3-layer compression          <span class="code-string">[5 tools]</span></span>
+<span class="code-line"></span>
+<span class="code-line"><span class="code-comment">Phase 3: PERSISTENCE</span></span>
+<span class="code-line">s07  file-based CRUD + deps       <span class="code-string">[8 tools]</span></span>
+<span class="code-line">s08  daemon threads + notify      <span class="code-string">[6 tools]</span></span>
+<span class="code-line"></span>
+<span class="code-line"><span class="code-comment">Phase 4: TEAMS</span></span>
+<span class="code-line">s09  teammates + JSONL mailboxes  <span class="code-string">[9 tools]</span></span>
+<span class="code-line">s10  shutdown + plan approval FSM <span class="code-string">[12 tools]</span></span>
+<span class="code-line">s11  idle cycle + auto-claim      <span class="code-string">[14 tools]</span></span>
+<span class="code-line">s12  worktree isolation           <span class="code-string">[16 tools]</span></span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">THE JOURNEY</span>
+          <div class="translation-lines">
+            <p class="tl"><strong>Phase 1: Making the agent work at all.</strong></p>
+            <p class="tl">The core loop — ask the model, run tools, repeat.</p>
+            <p class="tl">More tools, same loop — read, write, edit files.</p>
+            <p class="tl"></p>
+            <p class="tl"><strong>Phase 2: Making the agent smart.</strong></p>
+            <p class="tl">Self-tracking progress with gentle reminders.</p>
+            <p class="tl">Delegating subtasks with clean context isolation.</p>
+            <p class="tl">Loading specialized knowledge only when needed.</p>
+            <p class="tl">Forgetting strategically to work forever.</p>
+            <p class="tl"></p>
+            <p class="tl"><strong>Phase 3: Making the agent reliable.</strong></p>
+            <p class="tl">Goals that survive restarts, with dependency ordering.</p>
+            <p class="tl">Long tasks run in background; agent keeps thinking.</p>
+            <p class="tl"></p>
+            <p class="tl"><strong>Phase 4: Making a team of agents.</strong></p>
+            <p class="tl">Named agents talking through file-based inboxes.</p>
+            <p class="tl">Shared rules for coordination and approval.</p>
+            <p class="tl">Agents self-assign work from the task board.</p>
+            <p class="tl">Each agent in its own workspace — no conflicts.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-accent" style="margin-top: var(--space-8)">
+        <div class="callout-icon">💡</div>
+        <div class="callout-content">
+          <strong class="callout-title">The Lesson: Trust the Model, Build the World</strong>
+          <p>The most elegant agent harness is one that provides powerful tools, rich knowledge, clean context, and safe boundaries — then <strong>gets out of the way</strong>. You don't script the intelligence. You don't build decision trees. You build the world the intelligence inhabits. Build great harnesses. The agent will do the rest.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quiz -->
+    <div class="screen animate-in" style="margin-top: var(--space-16)">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">Final check</h3>
+
+      <div class="quiz-container" id="quiz-module6">
+        <div class="quiz-question-block"
+             data-correct="option-a"
+             data-explanation-right="JSONL mailboxes! Each teammate has an inbox file. Sending a message = appending a line to their file. Reading inbox = reading and clearing the file. It's the simplest possible communication mechanism — no server, no database, just files."
+             data-explanation-wrong="The team communication is built on JSONL (JSON Lines) files in the .team/inbox/ directory. Each agent has their own file. Messages are appended as JSON lines, and reading the inbox drains (clears) the file. No API calls between agents, no shared memory — just files.">
+          <h3 class="quiz-question">How do teammates communicate with each other?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>File-based JSONL mailboxes — each agent has an inbox file, messages are appended as text lines</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>They share the same conversation history (messages[] array)</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>Through a dedicated messaging API like Slack or Discord</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question-block"
+             data-correct="option-b"
+             data-explanation-right="That's the Session 11 evolution. Autonomous agents don't wait to be told what to do — they proactively scan the task board for unblocked, unassigned tasks, claim them, and start working. The lead only needs to create the tasks and set dependencies."
+             data-explanation-wrong="The evolution from Session 9 to 11 is about reducing the lead's coordination burden. In Session 9, the lead assigns every task manually. By Session 11, agents autonomously scan the task board, find available work, and claim it themselves. The lead becomes a planner, not a dispatcher.">
+          <h3 class="quiz-question">What makes Session 11 agents "autonomous" compared to Session 9 teammates?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>They can access the internet and download packages independently</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>They scan the task board themselves, claim unblocked tasks, and start working without being assigned</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>They use a more advanced AI model with better reasoning</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question-block"
+             data-correct="option-c"
+             data-explanation-right="Exactly! Worktree isolation (Session 12) gives each agent its own separate copy of the codebase. Agent A editing auth.py in worktree-1 doesn't conflict with Agent B editing routes.py in worktree-2. Each worktree is bound to a task ID — clean, isolated, no interference."
+             data-explanation-wrong="The problem is parallel file access. If two agents try to edit the same file simultaneously, they'd overwrite each other's changes. Git worktrees solve this by giving each agent their own separate working directory — everyone has their own copy of the codebase to work in.">
+          <h3 class="quiz-question">Two agents are working on different features simultaneously. Without Session 12, what would go wrong?</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>They would use too much memory and crash</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>They would send too many messages and fill up the inbox files</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>They could overwrite each other's file changes — worktree isolation gives each agent its own copy of the codebase</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module6')">Check Answers</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module6')">Try Again</button>
+      </div>
+    </div>
+
+    <!-- Closing screen -->
+    <div class="screen animate-in" style="margin-top: var(--space-16); padding-bottom: var(--space-16);">
+      <h3 style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600;">You now understand how AI agents work.</h3>
+      <p style="font-size: var(--text-lg); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4);">
+        From a single <code>while True</code> loop to an autonomous team of agents working in isolated workspaces — the entire progression is just harness engineering. The model is always the driver. You just built a better vehicle.
+      </p>
+      <p style="font-size: var(--text-base); line-height: var(--leading-normal); max-width: 640px; margin-top: var(--space-4); color: var(--color-text-secondary);">
+        Ready to build your own? Check out the <a href="https://github.com/shareAI-lab/learn-claude-code" style="color: var(--color-accent);">Learn Claude Code</a> repository for the full source code, or start with <code>python agents/s01_agent_loop.py</code> and see the magic happen yourself.
+      </p>
+    </div>
+
+  </div>
+</section>
+  </main>
+
+</body>
+</html>
